@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-10
+
 ### Changed
 
 - garmin-dashboard is now [health-dashboard](https://github.com/thebruge/health-dashboard):
@@ -22,5 +24,6 @@ All notable changes to this project are documented here. The format follows
   temperature deviation (°C) and stress, for the last 7 days or `--full`.
 - Sign-in asks for Oura's `stress` permission as well as `daily`.
 
-[Unreleased]: https://github.com/thebruge/oura-sync/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/thebruge/oura-sync/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/thebruge/oura-sync/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/thebruge/oura-sync/releases/tag/v0.1.0
