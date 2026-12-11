@@ -2,14 +2,14 @@
 
 Pulls [Oura](https://ouraring.com) sleep, readiness (with temperature) and
 stress from Oura's API v2 into `data/`, for the
-[garmin-dashboard](https://github.com/thebruge/garmin-dashboard) page to show
+[health-dashboard](https://github.com/thebruge/health-dashboard) page to show
 next to Garmin's data. It only reads from Oura and never writes anywhere else.
 Plain Python standard library, no dependencies.
 
 ## Where it runs
 
-On the garmin-dashboard server (CT 208) at `/opt/oura-sync`, deployed by
-garmin-dashboard's `server/deploy.sh`. Every refresh there runs `sync.sh` after
+On the health-dashboard server (CT 208) at `/opt/oura-sync`, deployed by
+health-dashboard's `server/deploy.sh`. Every refresh there runs `sync.sh` after
 the Hevy and Withings syncs and before the Garmin pull.
 
 **Run it in one place only.** Oura's refresh tokens are single-use: each
@@ -22,10 +22,10 @@ used, so a crash mid-renewal can't lose it.
 Keep the single quotes; they stop your Mac's shell from eating the inner ones.
 
 ```sh
-ssh -t pve 'pct exec 208 -- docker exec -it garmin-worker python3 /app/oura-sync/oura_sync.py login'
-ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync garmin-worker python3 oura_sync.py probe'
-ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync garmin-worker python3 oura_sync.py status'
-ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync garmin-worker python3 oura_sync.py pull --full'
+ssh -t pve 'pct exec 208 -- docker exec -it health-worker python3 /app/oura-sync/oura_sync.py login'
+ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync health-worker python3 oura_sync.py probe'
+ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync health-worker python3 oura_sync.py status'
+ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync health-worker python3 oura_sync.py pull --full'
 ```
 
 - `login` prints an Oura link. Approve access, and the browser goes to
@@ -51,7 +51,7 @@ ssh pve 'pct exec 208 -- docker exec -w /app/oura-sync garmin-worker python3 our
    OURA_CLIENT_SECRET=...
    ```
    Optional: `OURA_REDIRECT_URI`, if you registered a different one.
-3. Deploy: garmin-dashboard's `server/deploy.sh --data oura-sync`, then delete
+3. Deploy: health-dashboard's `server/deploy.sh --data oura-sync`, then delete
    `.env.local` here.
 4. Sign in on the server with the `login` command above, then check with `probe`.
 
@@ -68,7 +68,7 @@ Oura's API needs an active Oura Membership for Gen3 and later rings.
 | `data/sleep.json` | Per night (the morning you woke): Oura's sleep `score`, `hours` asleep, `deep`, `light`, `rem` and `awake` hours, and `hrv` (ms). Only main sleeps count; naps are left out |
 | `data/readiness.json` | Per day: readiness `score`, `temp` and `tempTrend` (deviation from your baseline, °C) |
 | `data/stress.json` | Per day: minutes of high `stress` and high `recovery`, and Oura's `summary` (restored, normal, stressful) |
-| `data/status.json` | Outcome of the last run (`ok`, `needsLogin`, `error`, `lastPull`, `latestDay`), read by garmin-dashboard for its warnings |
+| `data/status.json` | Outcome of the last run (`ok`, `needsLogin`, `error`, `lastPull`, `latestDay`), read by health-dashboard for its warnings |
 
 ## Tests
 

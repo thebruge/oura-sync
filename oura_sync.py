@@ -1,4 +1,4 @@
-"""Pull Oura sleep, readiness and stress into data/ for garmin-dashboard.
+"""Pull Oura sleep, readiness and stress into data/ for health-dashboard.
 
     python3 oura_sync.py login     sign in to Oura (once, on CT 208)
     python3 oura_sync.py probe     which endpoints answer, and their field names
@@ -21,7 +21,7 @@ DATA = oura_api.DATA
 STATUS_FILE = DATA / "status.json"
 FILES = {"sleep": DATA / "sleep.json", "readiness": DATA / "readiness.json", "stress": DATA / "stress.json"}
 ENDPOINTS = ["daily_sleep", "sleep", "daily_readiness", "daily_stress"]
-LOGIN_CMD = ("ssh -t pve 'pct exec 208 -- docker exec -it garmin-worker "
+LOGIN_CMD = ("ssh -t pve 'pct exec 208 -- docker exec -it health-worker "
              "python3 /app/oura-sync/oura_sync.py login'")
 USAGE = "Use: login, probe, pull [--days N | --full], status"
 
@@ -34,7 +34,7 @@ def _load(path, default):
 
 
 def write_status(ok, needs_login=False, error="", latest_day=None):
-    """data/status.json, read by garmin-dashboard for its warnings. latestDay is kept
+    """data/status.json, read by health-dashboard for its warnings. latestDay is kept
     from the last status when not given, so a failed pull doesn't forget it."""
     latest_day = latest_day or _load(STATUS_FILE, {}).get("latestDay")
     STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)

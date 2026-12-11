@@ -1,9 +1,9 @@
 # oura-sync
 
 Pulls Oura sleep, readiness (with temperature) and stress into `data/` for
-[garmin-dashboard](https://github.com/thebruge/garmin-dashboard), which reads
+[health-dashboard](https://github.com/thebruge/health-dashboard), which reads
 the files from `../oura-sync/data/`. It runs on CT 208 (`/opt/oura-sync`),
-deployed by garmin-dashboard's `server/deploy.sh`. `README.md` covers the
+deployed by health-dashboard's `server/deploy.sh`. `README.md` covers the
 commands, setup and files; read it before changing behaviour.
 
 ## Things to know
@@ -16,8 +16,8 @@ commands, setup and files; read it before changing behaviour.
   exist only on CT 208. They're gitignored; never commit or print them, and
   never log tokens, the secret or sign-in codes (pass error text through
   `redact`).
-- garmin-dashboard reads `data/status.json` and the pulled data files. Keep
-  their formats compatible, or change garmin-dashboard in the same release.
+- health-dashboard reads `data/status.json` and the pulled data files. Keep
+  their formats compatible, or change health-dashboard in the same release.
 - Try a new Oura endpoint with `probe` on CT 208 before building on it. Ask
   before running `login` there.
 
@@ -38,5 +38,5 @@ tests with each change.
   same commit.
 - To release: move the Unreleased entries under `## [X.Y.Z] - YYYY-MM-DD`,
   commit as `chore(release): vX.Y.Z`, and tag `vX.Y.Z`. There's no version file.
-- Changes reach CT 208 only through garmin-dashboard's `server/deploy.sh`, which
+- Changes reach CT 208 only through health-dashboard's `server/deploy.sh`, which
   deploys committed code. Ask before each push and deploy.

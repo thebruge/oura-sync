@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- garmin-dashboard is now [health-dashboard](https://github.com/thebruge/health-dashboard):
+  the docs and the Oura sign-in message use its new name and the worker container's new name,
+  `health-worker`.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
