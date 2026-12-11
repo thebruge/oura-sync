@@ -166,12 +166,13 @@ def exchange_code(settings, code, path=TOKEN_FILE, now=time.time):
         raise ApiError(status, f"Oura refused the sign-in (HTTP {status}): {redact(json.dumps(body))[:200]}")
 
 
-def access_token(settings, path=TOKEN_FILE, now=time.time):
-    """A current access token, refreshing (and saving the new pair) when it's nearly out."""
+def access_token(settings, path=TOKEN_FILE, now=time.time, force=False):
+    """A current access token, refreshing (and saving the new pair) when it's nearly out,
+    or when force is set (Oura rejected the one we have)."""
     tokens = load_tokens(path)
     if not tokens or not tokens.get("refresh_token"):
         raise NeedsLogin("No Oura sign-in saved")
-    if tokens.get("expires_at", 0) - REFRESH_MARGIN > now():
+    if not force and tokens.get("expires_at", 0) - REFRESH_MARGIN > now():
         return tokens["access_token"]
     status, body = _token_call(settings, {"grant_type": "refresh_token",
                                           "refresh_token": tokens["refresh_token"]}, path, now)
@@ -184,7 +185,7 @@ def access_token(settings, path=TOKEN_FILE, now=time.time):
 
 def get_all(endpoint, start, end, settings, path=TOKEN_FILE):
     """Every record of a v2 collection between start and end (dates), following next_token."""
-    out, next_token = [], None
+    out, next_token, renewed = [], None, False
     while True:
         params = {"start_date": start.isoformat(), "end_date": end.isoformat()}
         if next_token:
@@ -192,6 +193,11 @@ def get_all(endpoint, start, end, settings, path=TOKEN_FILE):
         url = f"{BASE}/{endpoint}?{urllib.parse.urlencode(params)}"
         token = access_token(settings, path)
         status, body = _send(lambda: urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}))
+        if status == 401 and not renewed:
+            # Oura can drop an access token early: renew it once and try again.
+            renewed = True
+            token = access_token(settings, path, force=True)
+            status, body = _send(lambda: urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}))
         if status == 401:
             raise NeedsLogin(f"Oura refused the access token for {endpoint} (HTTP 401)")
         if status != 200:

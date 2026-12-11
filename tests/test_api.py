@@ -212,8 +212,21 @@ class Get(Base):
         self.assertEqual(len(fake.requests), 1)
         self.assertEqual(self.sleeps, [])
 
-    def test_get_401_needs_login(self):
-        self.net((401, {}))
+    def test_get_401_refreshes_once_and_retries(self):
+        # Oura can drop an access token before it expires; a refresh fixes that
+        fake = self.net((401, {}), (200, {"access_token": "A2", "refresh_token": "R2", "expires_in": 86400}),
+                        (200, {"data": [{"day": "a"}]}))
+        self.assertEqual(len(self.get()), 1)
+        self.assertEqual(fake.requests[2].get_header("Authorization"), "Bearer A2")
+        self.assertEqual(oura_api.load_tokens(self.path)["refresh_token"], "R2")
+
+    def test_get_401_after_refresh_needs_login(self):
+        self.net((401, {}), (200, {"access_token": "A2", "refresh_token": "R2", "expires_in": 86400}), (401, {}))
+        with self.assertRaises(oura_api.NeedsLogin):
+            self.get()
+
+    def test_get_401_and_refused_refresh_needs_login(self):
+        self.net((401, {}), (400, {"error": "invalid_grant"}))
         with self.assertRaises(oura_api.NeedsLogin):
             self.get()
 
