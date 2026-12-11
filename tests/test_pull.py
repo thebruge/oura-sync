@@ -128,12 +128,31 @@ class Pull(Folder):
                                  "temperature_trend_deviation": 0.0}],
             "daily_stress": [{"day": "2026-12-09", "stress_high": 600, "recovery_high": 0, "day_summary": "normal"}]}))
         self.assertEqual(code, 0)
-        self.assertIn("Oura: 2 days updated", out)
+        self.assertIn("Oura: 2 new days", out)
         status = self.status_file()
         self.assertTrue(status["ok"])
         self.assertEqual(status["latestDay"], "2026-12-09")
         self.assertEqual(self.saved("readiness")["2026-12-09"]["temp"], 0.1)
         self.assertEqual(self.saved("stress")["2026-12-09"]["stress"], 10)
+
+    def test_pull_summary_counts_only_changes(self):
+        # each pull re-reads the last week, so unchanged days mustn't be reported
+        week = {"daily_sleep": [{"day": "2026-12-08", "score": 75}, {"day": "2026-12-09", "score": 80}]}
+        self.pull(FakeOura(week))
+        self.assertIn("Oura: nothing new", self.pull(FakeOura(week))[1])
+        week["daily_sleep"][0]["score"] = 76
+        self.assertIn("Oura: 1 day revised", self.pull(FakeOura(week))[1])
+        week["daily_sleep"].append({"day": "2026-12-10", "score": 70})
+        week["daily_sleep"][1]["score"] = 81
+        self.assertIn("Oura: 1 new day, 1 day revised", self.pull(FakeOura(week))[1])
+
+    def test_pull_summary_day_new_to_one_file_is_new(self):
+        # today's stress can be saved before its night's sleep arrives
+        self.pull(FakeOura({"daily_stress": [{"day": "2026-12-10", "stress_high": 600}]}))
+        out = self.pull(FakeOura({"daily_stress": [{"day": "2026-12-10", "stress_high": 600}],
+                                  "daily_sleep": [{"day": "2026-12-10", "score": 70}]}))[1]
+        self.assertIn("Oura: 1 new day", out)
+        self.assertNotIn("revised", out)
 
     def test_pull_failure_status(self):
         code, out = self.pull(FakeOura(fail=oura_api.ApiError(500, 'Oura sleep: HTTP 500 {"refresh_token": "SECRET"}')))

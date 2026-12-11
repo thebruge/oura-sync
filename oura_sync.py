@@ -140,6 +140,27 @@ def merge(path, new):
     oura_api.write_private(dict(sorted(data.items())), path)
 
 
+def summary(new):
+    """The pull's one-line result, counting only days that differ from what's saved, since
+    every pull re-reads the last week. A day is new if any file didn't have it yet."""
+    old = {name: _load(FILES[name], {}) for name in new}
+    added, revised = set(), set()
+    for name, rows in new.items():
+        for day, row in rows.items():
+            if day not in old[name]:
+                added.add(day)
+            elif old[name][day] != row:
+                revised.add(day)
+    revised -= added
+    s = lambda n: "" if n == 1 else "s"
+    parts = []
+    if added:
+        parts.append(f"{len(added)} new day{s(len(added))}")
+    if revised:
+        parts.append(f"{len(revised)} day{s(len(revised))} revised")
+    return "Oura: " + (", ".join(parts) or "nothing new")
+
+
 def chunks(start, end, size=CHUNK_DAYS):
     out = []
     while start < end:
@@ -164,10 +185,11 @@ def pull(settings, days=RECENT_DAYS, full=False, today=None):
     new = {"sleep": sleep_days(got["daily_sleep"], got["sleep"]),
            "readiness": readiness_days(got["daily_readiness"]),
            "stress": stress_days(got["daily_stress"])}
+    result = summary(new)
     for name, rows in new.items():
         merge(FILES[name], rows)
     write_status(True, latest_day=max(_load(FILES["sleep"], {}), default=None))
-    print(f"Oura: {len(set().union(*new.values()))} days updated")
+    print(result)
     return 0
 
 

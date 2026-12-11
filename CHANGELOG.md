@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `pull` reported "8 days updated" on every run, because it re-reads the last
+  week each time. It now counts only what changed: "1 new day, 2 days revised",
+  or "nothing new".
+
 ## [0.1.1] - 2026-12-10
 
 ### Changed
