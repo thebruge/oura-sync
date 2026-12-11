@@ -72,14 +72,18 @@ def load_tokens(path=TOKEN_FILE):
 
 
 def save_tokens(tokens, path=TOKEN_FILE):
-    """Write tokens so the old file stays whole until the new one is safely on disk."""
+    write_private(tokens, path)
+
+
+def write_private(obj, path):
+    """Write JSON owner-only, so the old file stays whole until the new one is safely on disk."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     try:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
-            json.dump(tokens, f)
+            json.dump(obj, f)
             f.flush()
             os.fsync(f.fileno())
         os.chmod(tmp, 0o600)

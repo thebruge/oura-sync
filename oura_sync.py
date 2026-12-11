@@ -2,6 +2,7 @@
 
     python3 oura_sync.py login     sign in to Oura (once, on CT 208)
     python3 oura_sync.py probe     which endpoints answer, and their field names
+    python3 oura_sync.py pull      the last 7 days (--days N for more, --full for all history)
     python3 oura_sync.py status    the last pull's outcome and what's saved
 
 Run it in one place only (CT 208): Oura's refresh tokens are single-use.
@@ -86,6 +87,90 @@ def probe(settings, today=None):
     return code
 
 
+FULL_START = date(2016, 1, 1)
+RECENT_DAYS = 7       # Oura revises recent days, so each pull re-reads the last week
+CHUNK_DAYS = 90
+
+
+def _hours(seconds):
+    return None if seconds is None else round(seconds / 3600, 2)
+
+
+def sleep_days(daily_sleep, periods):
+    """{day: {score, hours, deep, light, rem, awake, hrv}}. Only main sleeps
+    (type long_sleep) count, summed when a night was split; hrv is the longest one's."""
+    out = {d["day"]: {"score": d.get("score"), "hours": None, "deep": None, "light": None, "rem": None,
+                      "awake": None, "hrv": None} for d in daily_sleep if d.get("day")}
+    seen, by_day = set(), {}
+    for p in periods:
+        if p.get("type") != "long_sleep" or not p.get("day") or p.get("id") in seen:
+            continue
+        seen.add(p.get("id"))
+        by_day.setdefault(p["day"], []).append(p)
+    for day, ps in by_day.items():
+        row = out.setdefault(day, {"score": None})
+
+        def total(key):
+            vals = [p.get(key) for p in ps if p.get(key) is not None]
+            return _hours(sum(vals)) if vals else None
+        row.update(hours=total("total_sleep_duration"), deep=total("deep_sleep_duration"),
+                   light=total("light_sleep_duration"), rem=total("rem_sleep_duration"),
+                   awake=total("awake_time"),
+                   hrv=max(ps, key=lambda p: p.get("total_sleep_duration") or 0).get("average_hrv"))
+    return out
+
+
+def readiness_days(items):
+    """{day: {score, temp, tempTrend}}, temperatures in °C as Oura gives them."""
+    r2 = lambda v: None if v is None else round(v, 2)
+    return {d["day"]: {"score": d.get("score"), "temp": r2(d.get("temperature_deviation")),
+                       "tempTrend": r2(d.get("temperature_trend_deviation"))} for d in items if d.get("day")}
+
+
+def stress_days(items):
+    """{day: {stress, recovery, summary}}: minutes of high stress and of high recovery."""
+    mins = lambda v: None if v is None else round(v / 60)
+    return {d["day"]: {"stress": mins(d.get("stress_high")), "recovery": mins(d.get("recovery_high")),
+                       "summary": d.get("day_summary")} for d in items if d.get("day")}
+
+
+def merge(path, new):
+    """Add new days to a data file (replacing those days), written atomically, sorted by day."""
+    data = {**_load(path, {}), **new}
+    oura_api.write_private(dict(sorted(data.items())), path)
+
+
+def chunks(start, end, size=CHUNK_DAYS):
+    out = []
+    while start < end:
+        out.append((start, min(start + timedelta(days=size), end)))
+        start = out[-1][1]
+    return out
+
+
+def pull(settings, days=RECENT_DAYS, full=False, today=None):
+    today = today or date.today()
+    start = FULL_START if full else today - timedelta(days=days)
+    end = today + timedelta(days=1)
+    try:
+        got = {ep: [] for ep in ENDPOINTS}
+        for s, e in chunks(start, end):
+            for ep in ENDPOINTS:
+                got[ep] += get_all(ep, s, e, settings, TOKEN_FILE)
+    except ApiError as e:
+        print(f"Oura pull failed: {redact(e)}")
+        write_status(False, error=str(e))
+        return 1
+    new = {"sleep": sleep_days(got["daily_sleep"], got["sleep"]),
+           "readiness": readiness_days(got["daily_readiness"]),
+           "stress": stress_days(got["daily_stress"])}
+    for name, rows in new.items():
+        merge(FILES[name], rows)
+    write_status(True, latest_day=max(_load(FILES["sleep"], {}), default=None))
+    print(f"Oura: {len(set().union(*new.values()))} days updated")
+    return 0
+
+
 def status():
     print(json.dumps(_load(STATUS_FILE, {}), indent=1))
     for name, path in FILES.items():
@@ -98,11 +183,23 @@ def main(argv):
     cmd = argv[0] if argv else ""
     if cmd == "status":
         return status()
-    if cmd not in ("login", "probe"):
+    kw = {}
+    if cmd == "pull":
+        args = argv[1:]
+        if args == ["--full"]:
+            kw = {"full": True}
+        elif len(args) == 2 and args[0] == "--days" and args[1].isdigit():
+            kw = {"days": int(args[1])}
+        elif args:
+            print(f"Unknown pull options {' '.join(args)}. {USAGE}")
+            return 2
+    elif cmd not in ("login", "probe"):
         print(f'Unknown command "{cmd}". {USAGE}')
         return 2
     settings = oura_api.read_settings(ENV_FILE)
     try:
+        if cmd == "pull":
+            return pull(settings, **kw)
         return login(settings) if cmd == "login" else probe(settings)
     except NeedsLogin as e:
         print(f"Oura sign-in refused ({e}); run: {LOGIN_CMD}")
