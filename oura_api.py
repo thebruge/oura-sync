@@ -25,7 +25,7 @@ AUTHORIZE_URL = "https://cloud.ouraring.com/oauth/authorize"
 TOKEN_URL = "https://api.ouraring.com/oauth/token"
 BASE = "https://api.ouraring.com/v2/usercollection"
 DEFAULT_REDIRECT = "http://localhost:8765/callback"
-SCOPES = "daily"
+SCOPES = "daily stress"
 REFRESH_MARGIN = 300            # refresh when fewer than this many seconds are left
 RETRY_WAITS = (5, 15)           # 3 attempts in all, for 429, 5xx and network errors
 NETWORK_ERRORS = (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError)
@@ -98,6 +98,11 @@ def authorize_url(settings, state):
 def code_from_redirect(pasted, state):
     """The code in the address the browser landed on after approving."""
     q = urllib.parse.parse_qs(urllib.parse.urlsplit(pasted.strip()).query)
+    if pasted.strip().startswith(AUTHORIZE_URL):
+        raise ValueError(
+            "That's the sign-in link itself. If the browser stays on it, Oura showed an error "
+            "(often 400 invalid_request): the app's redirect URI in Oura's developer portal must be "
+            f"exactly {q.get('redirect_uri', [DEFAULT_REDIRECT])[0]}. Fix it, then start again with login.")
     if "error" in q:
         raise ValueError(f"Oura said: {q['error'][0]}. Start again with login.")
     if q.get("state", [None])[0] != state:

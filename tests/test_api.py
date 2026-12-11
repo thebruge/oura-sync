@@ -111,6 +111,10 @@ class SignIn(Base):
         self.assertEqual(q, {"response_type": "code", "client_id": "cid", "redirect_uri": SETTINGS["redirect_uri"],
                              "scope": oura_api.SCOPES, "state": "s1"})
 
+    def test_scopes_cover_sleep_readiness_and_stress(self):
+        # Oura gives stress its own scope; "daily" alone covers sleep and readiness.
+        self.assertEqual(set(oura_api.SCOPES.split()), {"daily", "stress"})
+
     def test_code_from_redirect(self):
         self.assertEqual(oura_api.code_from_redirect("http://localhost:8765/callback?code=abc&state=s1", "s1"), "abc")
         self.assertEqual(oura_api.code_from_redirect("  http://localhost:8765/callback?state=s1&code=abc\n", "s1"), "abc")
@@ -122,6 +126,14 @@ class SignIn(Base):
                        "not an address"]:
             with self.subTest(pasted=pasted), self.assertRaises(ValueError):
                 oura_api.code_from_redirect(pasted, "s1")
+
+    def test_pasting_the_sign_in_link_says_so(self):
+        # Oura shows its own error page at the link (e.g. a redirect URI it doesn't know),
+        # so the address bar never changes; say what to check.
+        with self.assertRaises(ValueError) as e:
+            oura_api.code_from_redirect(oura_api.authorize_url(SETTINGS, "s1"), "s1")
+        self.assertIn("redirect URI", str(e.exception))
+        self.assertIn(SETTINGS["redirect_uri"], str(e.exception))
 
     def test_exchange_code_saves_tokens(self):
         fake = self.net((200, {"access_token": "A", "refresh_token": "R", "expires_in": 86400}))
