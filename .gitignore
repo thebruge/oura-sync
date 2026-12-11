@@ -1,0 +1,8 @@
+# Client ID and secret
+.env.local
+# Tokens, pulled data and logs: on CT 208 only
+data/
+
+__pycache__/
+.DS_Store
+.claude/settings.local.json
